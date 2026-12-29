@@ -59,7 +59,7 @@ python pig.py
 
 ## Safety note
 
-V0.1 executes shell commands with the permissions of the current operating-system user. It is intended for learning in a disposable project directory, **not** for running against sensitive files or production systems. The timeout limits execution time; it is not a security sandbox.
+V0.1 automatically executes model-requested shell commands by default, using the permissions of the current operating-system user. Set `PIG_REQUIRE_APPROVAL=true` to ask before each command. The timeout limits execution time; it is not a security sandbox. Run Pig only in a trusted project directory and avoid sensitive files or production systems.
 
 ## Roadmap
 
