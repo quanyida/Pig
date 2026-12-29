@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
+from pathlib import Path
 from typing import Any
 
 from openai import OpenAI
@@ -31,7 +33,7 @@ TOOLS = [
         "function": {
             "name": "bash",
             "description": (
-                "Run a shell command in the current working directory. "
+                "Run a Bash command in the current working directory. "
                 "Use it to inspect files, search code, edit files, and run tests."
             ),
             "parameters": {
@@ -39,7 +41,7 @@ TOOLS = [
                 "properties": {
                     "command": {
                         "type": "string",
-                        "description": "The shell command to execute.",
+                        "description": "The Bash command to execute.",
                     }
                 },
                 "required": ["command"],
@@ -50,13 +52,58 @@ TOOLS = [
 ]
 
 
+def find_bash() -> str:
+    """Find Bash on the current OS; never silently fall back to CMD/PowerShell."""
+    configured_path = os.getenv("PIG_BASH_PATH")
+    if configured_path:
+        path = Path(configured_path).expanduser()
+        if path.is_file():
+            return str(path.resolve())
+        raise FileNotFoundError(
+            f"PIG_BASH_PATH points to a file that does not exist: {configured_path}"
+        )
+
+    executable = shutil.which("bash")
+    if executable:
+        return executable
+
+    if os.name == "nt":
+        roots = [
+            os.getenv("ProgramFiles"),
+            os.getenv("ProgramFiles(x86)"),
+            os.getenv("LOCALAPPDATA"),
+        ]
+        candidates = [
+            Path(root) / "Git" / "bin" / "bash.exe"
+            for root in roots if root
+        ]
+        candidates += [
+            Path(root) / "Programs" / "Git" / "bin" / "bash.exe"
+            for root in roots if root and root == os.getenv("LOCALAPPDATA")
+        ]
+        for candidate in candidates:
+            if candidate.is_file():
+                return str(candidate)
+
+        raise FileNotFoundError(
+            "Pig requires Bash on Windows. Install Git for Windows "
+            "(https://git-scm.com/download/win), then restart the terminal. "
+            "If Bash is installed in a custom location, set PIG_BASH_PATH "
+            "to the full path of bash.exe."
+        )
+
+    raise FileNotFoundError(
+        "Bash was not found. Install Bash and ensure it is available on PATH, "
+        "or set PIG_BASH_PATH to its executable."
+    )
+
+
 def run_bash(command: str) -> str:
-    """Execute one shell command and return combined output."""
+    """Execute one Bash command and return combined output."""
     try:
+        bash_path = find_bash()
         completed = subprocess.run(
-            command,
-            shell=True,
-            executable="/bin/bash" if os.name != "nt" else None,
+            [bash_path, "-c", command],
             cwd=os.getcwd(),
             text=True,
             stdout=subprocess.PIPE,
@@ -85,6 +132,11 @@ def execute_tool(name: str, arguments: dict[str, Any]) -> str:
 
 
 def main() -> None:
+    try:
+        bash_path = find_bash()
+    except FileNotFoundError as exc:
+        raise SystemExit(str(exc)) from exc
+
     client = OpenAI(
         api_key=os.getenv("OPENAI_API_KEY"),
         base_url=os.getenv("OPENAI_BASE_URL") or None,
@@ -94,6 +146,7 @@ def main() -> None:
     ]
 
     print(f"Pig 🐷  |  model: {MODEL}  |  cwd: {os.getcwd()}")
+    print(f"Shell: {bash_path}")
     print("Type 'exit' or 'quit' to stop. Commands require your approval.\n")
 
     while True:
