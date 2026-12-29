@@ -162,7 +162,7 @@ def run_with_spinner(label: str, action: Any) -> Any:
     def animate() -> None:
         index = 0
         while not stop_event.wait(0.1):
-            print(f"\\r  {frames[index % len(frames)]} {label}", end="", flush=True)
+            print(f"\r  {frames[index % len(frames)]} {label}", end="", flush=True)
             index += 1
 
     thread = threading.Thread(target=animate, daemon=True)
@@ -175,7 +175,7 @@ def run_with_spinner(label: str, action: Any) -> Any:
         elapsed = time.perf_counter() - started
         stop_event.set()
         thread.join()
-        print(f"\\r  [done] {label} ({elapsed:.1f}s)".ljust(72))
+        print(f"\r  [done] {label} ({elapsed:.1f}s)".ljust(72))
 
 
 def main() -> None:
@@ -212,11 +212,11 @@ def main() -> None:
         messages.append({"role": "user", "content": user_input})
         loop_step = 0
         tool_call_count = 0
-        print("\\nPig is working...")
+        print("\nPig is working...")
 
         while True:
             loop_step += 1
-            print(f"\\n[Agent Loop | Step {loop_step}]")
+            print(f"\n[Agent Loop | Step {loop_step}]")
             print("  -> Sending conversation to model...")
             response = run_with_spinner(
                 "Waiting for model response",
@@ -247,10 +247,10 @@ def main() -> None:
             messages.append(assistant_message)
 
             if message.content:
-                print(f"\\npig> {message.content}")
+                print(f"\npig> {message.content}")
 
             if not message.tool_calls:
-                print(f"\\n[Agent Loop] Finished after {loop_step} model step(s) and {tool_call_count} tool call(s).\\n")
+                print(f"\n[Agent Loop] Finished after {loop_step} model step(s) and {tool_call_count} tool call(s).\n")
                 break
 
             print(f"[Agent Loop] Model requested {len(message.tool_calls)} tool call(s).")
@@ -263,7 +263,7 @@ def main() -> None:
                     result = "tool_error: invalid tool arguments"
                     print(f"[Tool {tool_call_count}] Invalid arguments.")
                 else:
-                    print(f"\\n[Tool {tool_call_count} | {call.function.name}]")
+                    print(f"\n[Tool {tool_call_count} | {call.function.name}]")
                     if command:
                         print(f"  Command: {command}")
                     approval = input("  Approve execution? [y/N] ").strip().lower()
@@ -276,7 +276,7 @@ def main() -> None:
                             lambda: execute_tool(call.function.name, arguments),
                         )
                         print(f"  -> Tool result received ({len(result)} characters).")
-                    print(f"\\n[Tool result]\\n{result}\\n")
+                    print(f"\n[Tool result]\n{result}\n")
 
                 messages.append(
                     {
