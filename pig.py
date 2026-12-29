@@ -17,6 +17,7 @@ from openai import OpenAI
 
 MODEL = os.getenv("PIG_MODEL", "gpt-4.1-mini")
 TIMEOUT_SECONDS = int(os.getenv("PIG_BASH_TIMEOUT", "30"))
+REQUIRE_APPROVAL = os.getenv("PIG_REQUIRE_APPROVAL", "false").lower() in {"1", "true", "yes", "on"}
 MAX_OUTPUT_CHARS = 12_000
 
 SYSTEM_PROMPT = """You are Pig, a tiny coding agent.
@@ -194,7 +195,9 @@ def main() -> None:
 
     print(f"Pig 🐷  |  model: {MODEL}  |  cwd: {os.getcwd()}")
     print(f"Shell: {bash_path}")
-    print("Type 'exit' or 'quit' to stop. Commands require your approval.\n")
+    approval_mode = "manual approval" if REQUIRE_APPROVAL else "automatic tool execution"
+    print(f"Mode: {approval_mode}")
+    print("Type 'exit' or 'quit' to stop.\n")
 
     while True:
         try:
@@ -266,8 +269,12 @@ def main() -> None:
                     print(f"\n[Tool {tool_call_count} | {call.function.name}]")
                     if command:
                         print(f"  Command: {command}")
-                    approval = input("  Approve execution? [y/N] ").strip().lower()
-                    if approval not in {"y", "yes"}:
+                    approved = True
+                    if REQUIRE_APPROVAL:
+                        approval = input("  Approve execution? [y/N] ").strip().lower()
+                        approved = approval in {"y", "yes"}
+
+                    if not approved:
                         result = "Command was rejected by the user. Do not claim it ran."
                         print("  -> Rejected by user.")
                     else:
