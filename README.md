@@ -23,22 +23,37 @@ Requires Python 3.10+.
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Linux/macOS:
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Set the model endpoint and API key in your environment (an OpenAI-compatible endpoint is supported):
+### Shell requirement
+
+Pig executes Bash consistently across platforms:
+- **Windows:** install [Git for Windows](https://git-scm.com/download/win). Pig searches for Git Bash automatically.
+- **Linux/macOS:** Pig uses Bash found on `PATH`.
+
+If Bash is installed in a custom location, set `PIG_BASH_PATH` to its executable.
+
+Windows PowerShell example:
+
+```powershell
+$env:OPENAI_API_KEY="your-api-key"
+$env:OPENAI_BASE_URL="https://api.openai.com/v1"
+$env:PIG_MODEL="gpt-4.1-mini"
+# Optional if Bash is not on PATH:
+$env:PIG_BASH_PATH="C:\Program Files\Git\bin\bash.exe"
+python pig.py
+```
+
+Linux/macOS example:
 
 ```bash
 export OPENAI_API_KEY="your-api-key"
 export OPENAI_BASE_URL="https://api.openai.com/v1"
 export PIG_MODEL="gpt-4.1-mini"
-```
-
-Run:
-
-```bash
 python pig.py
 ```
 
