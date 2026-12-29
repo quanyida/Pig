@@ -63,11 +63,9 @@ def find_bash() -> str:
             f"PIG_BASH_PATH points to a file that does not exist: {configured_path}"
         )
 
-    executable = shutil.which("bash")
-    if executable:
-        return executable
-
     if os.name == "nt":
+        # Prefer Git for Windows Bash. Windows\System32\bash.exe is often
+        # the WSL launcher, not the standalone Git Bash executable.
         roots = [
             os.getenv("ProgramFiles"),
             os.getenv("ProgramFiles(x86)"),
@@ -77,20 +75,34 @@ def find_bash() -> str:
             Path(root) / "Git" / "bin" / "bash.exe"
             for root in roots if root
         ]
-        candidates += [
-            Path(root) / "Programs" / "Git" / "bin" / "bash.exe"
-            for root in roots if root and root == os.getenv("LOCALAPPDATA")
-        ]
+        local_app_data = os.getenv("LOCALAPPDATA")
+        if local_app_data:
+            candidates.append(
+                Path(local_app_data) / "Programs" / "Git" / "bin" / "bash.exe"
+            )
+
         for candidate in candidates:
             if candidate.is_file():
-                return str(candidate)
+                return str(candidate.resolve())
+
+        executable = shutil.which("bash")
+        if executable:
+            normalized = str(Path(executable).resolve()).lower()
+            system32_bash = str(
+                Path(os.getenv("WINDIR", r"C:\Windows")) / "System32" / "bash.exe"
+            ).lower()
+            if normalized != system32_bash:
+                return executable
 
         raise FileNotFoundError(
-            "Pig requires Bash on Windows. Install Git for Windows "
-            "(https://git-scm.com/download/win), then restart the terminal. "
-            "If Bash is installed in a custom location, set PIG_BASH_PATH "
-            "to the full path of bash.exe."
+            "Pig requires Git Bash on Windows. Install Git for Windows "
+            "(https://git-scm.com/download/win). If it is installed elsewhere, "
+            "set PIG_BASH_PATH to the full path of bash.exe."
         )
+
+    executable = shutil.which("bash")
+    if executable:
+        return executable
 
     raise FileNotFoundError(
         "Bash was not found. Install Bash and ensure it is available on PATH, "
@@ -102,23 +114,32 @@ def run_bash(command: str) -> str:
     """Execute one Bash command and return combined output."""
     try:
         bash_path = find_bash()
+        env = os.environ.copy()
+        if os.name == "nt":
+            # Git Bash utilities generally emit UTF-8 when a UTF-8 locale is set.
+            env.setdefault("LANG", "en_US.UTF-8")
+            env.setdefault("LC_ALL", "en_US.UTF-8")
+
         completed = subprocess.run(
             [bash_path, "-c", command],
             cwd=os.getcwd(),
-            text=True,
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             timeout=TIMEOUT_SECONDS,
             check=False,
         )
-        output = completed.stdout or "(no output)"
+        # Decode explicitly: Windows' locale (often GBK) may not match
+        # Git Bash's output encoding. Replacement keeps the tool call alive
+        # even when a command emits malformed or mixed-encoding bytes.
+        output = completed.stdout.decode("utf-8", errors="replace") or "(no output)"
         if len(output) > MAX_OUTPUT_CHARS:
             output = output[:MAX_OUTPUT_CHARS] + "\n... [output truncated]"
         return f"exit_code: {completed.returncode}\n{output}"
     except subprocess.TimeoutExpired as exc:
-        output = exc.stdout or ""
+        output = exc.stdout or b""
         if isinstance(output, bytes):
-            output = output.decode(errors="replace")
+            output = output.decode("utf-8", errors="replace")
         return f"timeout: command exceeded {TIMEOUT_SECONDS}s\n{output}"
     except Exception as exc:
         return f"execution_error: {type(exc).__name__}: {exc}"
